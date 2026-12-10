@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root { color-scheme: dark; }
+html { background: #09090d; }
+body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+::selection { background: rgba(167, 139, 250, .32); }
+
+.nexus-landing { position: relative; isolation: isolate; background-image: radial-gradient(ellipse at 78% 38%, rgba(101, 71, 175, .11), transparent 38%), linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px); background-size: auto, 48px 48px, 48px 48px; }
+.landing-glow { position: absolute; z-index: -1; top: 80px; right: -160px; width: 780px; height: 780px; border-radius: 999px; background: radial-gradient(circle, rgba(128, 87, 220, .17), rgba(79, 55, 145, .06) 38%, transparent 69%); filter: blur(20px); pointer-events: none; }
+.brand-mark,.preview-logo { display: inline-flex; align-items: center; justify-content: center; color: #eee8ff; background: linear-gradient(145deg, #a78bfa, #7048ce 68%, #5933ae); box-shadow: 0 7px 24px rgba(124, 86, 217, .32), inset 0 1px 0 rgba(255,255,255,.34); }
+.brand-mark { width: 38px; height: 38px; border: 1px solid rgba(255,255,255,.18); border-radius: 13px; }
+.landing-nav-cta,.landing-primary { display: inline-flex; align-items: center; justify-content: center; gap: 9px; border: 1px solid rgba(255,255,255,.13); border-radius: 999px; background: rgba(255,255,255,.07); color: #f5f3ff; font-size: 13px; font-weight: 550; transition: .2s ease; }
+.landing-nav-cta { padding: 10px 16px; }
+.landing-nav-cta:hover { background: rgba(255,255,255,.12); border-color: rgba(196,181,253,.38); }
+.landing-primary { padding: 15px 20px; border-color: rgba(196,181,253,.34); background: linear-gradient(110deg, #8058d8, #6540bf); box-shadow: 0 10px 34px rgba(102,65,190,.26), inset 0 1px 0 rgba(255,255,255,.2); }
+.landing-primary:hover { transform: translateY(-1px); background: linear-gradient(110deg, #916be5, #7350cd); }
+.eyebrow { display: inline-flex; align-items: center; gap: 9px; color: #b8a3ed; font-size: 10px; font-weight: 650; letter-spacing: .17em; }
+.status-dot { display: inline-block; width: 6px; height: 6px; flex: none; border-radius: 50%; background: #a78bfa; box-shadow: 0 0 12px rgba(167,139,250,.9); }
+.gradient-ink { background: linear-gradient(100deg, #d9c8ff 5%, #a88afa 50%, #8e6be2); background-clip: text; color: transparent; }
+.preview-wrap { position: relative; max-width: 540px; justify-self: center; width: 100%; padding: 18px; }
+.preview-wrap::before { content: ""; position: absolute; inset: 8% 10%; border-radius: 50%; background: rgba(132,92,218,.2); filter: blur(72px); }
+.preview-card { position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 23px; background: linear-gradient(145deg, rgba(28,27,37,.97), rgba(15,15,21,.98)); box-shadow: 0 35px 90px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.06); transform: perspective(1200px) rotateY(-5deg) rotateX(2deg); }
+.preview-top,.preview-foot { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.07); padding: 16px 19px; }
+.preview-logo { width: 25px; height: 25px; border-radius: 8px; }
+.model-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid rgba(255,255,255,.08); border-radius: 999px; padding: 6px 9px; color: #aaa6b5; font-size: 10px; }
+.model-pill .status-dot { width: 5px; height: 5px; background: #72d9a1; box-shadow: 0 0 8px rgba(114,217,161,.75); }
+.preview-body { min-height: 260px; padding: 24px 22px 18px; }
+.preview-user { width: fit-content; max-width: 84%; margin: 0 0 24px auto; border: 1px solid rgba(167,139,250,.17); border-radius: 15px 15px 4px 15px; background: rgba(132,99,201,.17); padding: 12px 14px; color: #e4d9ff; font-size: 12px; line-height: 1.6; }
+.assistant-orb,.note-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; color: #d8c8ff; background: linear-gradient(140deg, rgba(155,122,234,.4), rgba(92,61,156,.33)); border: 1px solid rgba(195,173,255,.22); }
+.assistant-orb { width: 30px; height: 30px; border-radius: 10px; }
+.response-line { height: 6px; border-radius: 8px; background: linear-gradient(90deg, rgba(203,190,228,.17), rgba(203,190,228,.07)); }
+.idea-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid rgba(255,255,255,.09); border-radius: 99px; padding: 6px 8px; color: #bcb7c8; font-size: 9px; }
+.preview-input { display: flex; align-items: center; justify-content: space-between; margin: 0 16px 13px; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; background: rgba(255,255,255,.035); padding: 8px 9px 8px 13px; color: #777481; font-size: 11px; }
+.send-orb { display: inline-flex; height: 29px; width: 29px; align-items: center; justify-content: center; border-radius: 10px; color: white; background: #7652c5; }
+.preview-foot { border: 0; border-top: 1px solid rgba(255,255,255,.06); padding: 11px 18px; color: #6e6b77; font-size: 9px; }
+.preview-foot .status-dot { width: 5px; height: 5px; background: #72d9a1; box-shadow: 0 0 8px rgba(114,217,161,.7); }
+.float-note { position: absolute; right: -9px; bottom: 0; display: flex; align-items: center; gap: 11px; border: 1px solid rgba(255,255,255,.13); border-radius: 15px; background: rgba(27,25,36,.94); padding: 12px 16px 12px 12px; box-shadow: 0 16px 38px rgba(0,0,0,.36); }
+.note-icon { width: 34px; height: 34px; border-radius: 11px; }
+.float-note b,.float-note small { display: block; }
+.float-note b { color: #eae6f3; font-size: 11px; font-weight: 550; }
+.float-note small { margin-top: 3px; color: #898593; font-size: 9px; }
+.feature-strip { background: rgba(255,255,255,.045); }
+.feature-cell { display: flex; gap: 14px; background: rgba(13,13,18,.84); padding: 21px; }
+.feature-icon { display: flex; width: 34px; height: 34px; flex: none; align-items: center; justify-content: center; border: 1px solid rgba(167,139,250,.17); border-radius: 11px; background: rgba(142,104,218,.1); color: #bea8fa; }
+.feature-cell h2 { color: #e8e4ef; font-size: 12px; font-weight: 600; }
+.feature-cell p { margin-top: 5px; max-width: 250px; color: #84818d; font-size: 11px; line-height: 1.6; }
+@media (max-width: 640px) { .preview-wrap { padding: 5px; margin-top: 12px; } .preview-card { transform: none; } .float-note { right: -3px; bottom: -18px; } .preview-body { min-height: 240px; } }
+
+/* Chat workspace identity */
+.nexus-workspace { background: #0b0b10 !important; color: #eeedf3 !important; }
+.nexus-workspace aside > div { background: linear-gradient(180deg, #111117, #0d0d12) !important; }
+.nexus-workspace aside { border-color: rgba(255,255,255,.08) !important; }
+.nexus-workspace header { border-color: rgba(255,255,255,.08) !important; background: rgba(11,11,16,.88); }
+.nexus-workspace footer { border-color: rgba(255,255,255,.08) !important; background: #0b0b10 !important; }
+.nexus-workspace main { background: radial-gradient(ellipse at 50% 15%, rgba(111,76,177,.075), transparent 50%); }
+.nexus-workspace main h1 { letter-spacing: -.045em; }
+.nexus-workspace main > div > div:first-child > div:first-child { width: 58px !important; height: 58px !important; border: 1px solid rgba(196,181,253,.18); border-radius: 19px !important; background: linear-gradient(145deg, rgba(156,120,229,.26), rgba(86,60,145,.16)) !important; color: #c5aaff !important; box-shadow: 0 12px 45px rgba(119,83,198,.14); }
+.nexus-workspace main > div > div:first-child > div:first-child svg { width: 27px; height: 27px; }
+.nexus-workspace textarea { color: #f4f1fa !important; }
+.nexus-workspace footer form { border-color: rgba(255,255,255,.12) !important; background: #15151c !important; box-shadow: 0 16px 50px rgba(0,0,0,.2); }
+.nexus-workspace footer form:focus-within { border-color: rgba(167,139,250,.55) !important; box-shadow: 0 0 0 3px rgba(139,92,246,.09), 0 16px 50px rgba(0,0,0,.2); }
+.nexus-workspace button:focus-visible,.nexus-workspace a:focus-visible,.nexus-landing a:focus-visible { outline: 2px solid #b49aff; outline-offset: 3px; }
+.nexus-workspace li { border: 1px solid transparent; }
+.nexus-workspace li:has(button[aria-current="page"]) { border-color: rgba(167,139,250,.12); }
+@media (max-width: 767px) { .nexus-workspace { height: 100dvh; } }
