@@ -7,10 +7,15 @@ import { signOut } from "next-auth/react";
 import {
   Bot,
   Check,
+  Copy,
+  ImagePlus,
   Loader2,
   LogOut,
   Menu,
   MessageSquare,
+  Paperclip,
+  Mic,
+  MicOff,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
@@ -79,6 +84,9 @@ export function ChatWorkspace({
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceSupported, setVoiceSupported] = useState(true);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
@@ -86,10 +94,96 @@ export function ChatWorkspace({
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isStreaming]);
+
+  useEffect(() => {
+    return () => { recognitionRef.current?.stop(); };
+  }, []);
+
+  async function handleImportFile(file?: File) {
+    if (!file) return;
+    const allowed = /\.(txt|md|csv|json|log)$/i.test(file.name) ||
+      ["text/plain", "text/markdown", "text/csv", "application/json"].includes(file.type);
+    if (!allowed) {
+      setError("Please import a TXT, MD, CSV, JSON, or LOG text file. PDF and DOCX import are not enabled in this chat yet.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("The imported text file must be smaller than 2 MB.");
+      return;
+    }
+    try {
+      const contents = await file.text();
+      if (!contents.trim()) {
+        setError("That file is empty.");
+        return;
+      }
+      setInput((current) => current.trim() ? `${current}\n\n${contents}` : contents);
+      setError(null);
+      textareaRef.current?.focus();
+    } catch {
+      setError("Could not read that file. Please try another text file.");
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  function toggleVoiceInput() {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+    type SpeechResultEvent = { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> };
+    type SpeechRecognitionLike = {
+      lang: string; interimResults: boolean; continuous: boolean;
+      onresult: ((event: SpeechResultEvent) => void) | null;
+      onerror: ((event: { error: string }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void; stop: () => void;
+    };
+    const browserWindow = window as Window & {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const SpeechRecognitionCtor = browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) {
+      setVoiceSupported(false);
+      setError("Voice typing is not supported in this browser. Try Chrome or Edge, or type your message.");
+      return;
+    }
+    const recognition = new SpeechRecognitionCtor();
+    recognition.lang = navigator.language || "en-US";
+    recognition.interimResults = false;
+    recognition.continuous = true;
+    recognition.onresult = (event) => {
+      const spoken = Array.from(event.results).slice(event.resultIndex).map((result) => result[0]?.transcript ?? "").join(" ").trim();
+      if (spoken) setInput((current) => current.trim() ? `${current.trim()} ${spoken}` : spoken);
+    };
+    recognition.onerror = (event) => {
+      setIsListening(false);
+      setError(event.error === "not-allowed" ? "Microphone permission was blocked. Allow microphone access in your browser settings." : `Voice typing stopped: ${event.error}. Please try again.`);
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+      recognitionRef.current = null;
+    };
+    try {
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+      setError(null);
+    } catch {
+      recognitionRef.current = null;
+      setIsListening(false);
+      setError("Could not start voice typing. Check microphone permission and try again.");
+    }
+  }
 
   const filteredConversations = conversations.filter((c) =>
     c.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
@@ -131,9 +225,65 @@ export function ChatWorkspace({
     }
   }
 
+  function looksLikeImagePrompt(prompt: string) {
+    return /\b(create|generate|draw|make|design|render)\b.{0,45}\b(image|picture|photo|illustration|artwork|logo|wallpaper)\b|\b(image|picture|photo|illustration|artwork|logo|wallpaper)\b.{0,35}\b(of|for|showing)\b/i.test(prompt);
+  }
+
+  async function generateImage(promptText: string) {
+    const prompt = promptText.trim();
+    if (!prompt || isStreaming) return;
+
+    setError(null);
+    const userTempId = `temp-user-${Date.now()}`;
+    const assistantTempId = `temp-assistant-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      { id: userTempId, role: "user", content: prompt },
+      { id: assistantTempId, role: "assistant", content: "" },
+    ]);
+    setInput("");
+    setIsStreaming(true);
+
+    try {
+      const response = await fetch("/api/images/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversationId: activeId ?? undefined, prompt }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Image generation failed");
+
+      setActiveId(data.conversationId);
+      setConversations((prev) => {
+        const item: SidebarConversation = {
+          id: data.conversationId,
+          title: data.title ?? "Image generation",
+          updatedAt: new Date().toISOString(),
+        };
+        return [item, ...prev.filter((conversation) => conversation.id !== item.id)];
+      });
+      window.history.replaceState(null, "", `/dashboard/${data.conversationId}`);
+      setMessages((prev) => prev.map((message) =>
+        message.id === assistantTempId
+          ? { ...message, id: data.messageId, content: data.content }
+          : message
+      ));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Image generation failed";
+      setError(message);
+      setMessages((prev) => prev.filter((message) => message.id !== assistantTempId));
+    } finally {
+      setIsStreaming(false);
+    }
+  }
+
   async function streamPrompt(promptText: string, options?: { regenerate?: boolean }) {
     const trimmed = promptText.trim();
     if (!trimmed || isStreaming) return;
+    if (!options?.regenerate && looksLikeImagePrompt(trimmed)) {
+      await generateImage(trimmed);
+      return;
+    }
 
     setError(null);
     const isRegenerate = Boolean(options?.regenerate);
@@ -255,6 +405,17 @@ export function ChatWorkspace({
     }
   }
 
+  async function handleCopyMessage(id: string, content: string) {
+    try {
+      const copyText = content.replace(/\[\[NEXUS_IMAGE:[\s\S]*?\]\]/g, "[Generated image]").trim();
+      await navigator.clipboard.writeText(copyText);
+      setCopiedMessageId(id);
+      window.setTimeout(() => setCopiedMessageId((current) => current === id ? null : current), 2000);
+    } catch {
+      setError("Unable to copy the response. Please try again.");
+    }
+  }
+
   function handleStop() {
     abortRef.current?.abort();
   }
@@ -363,11 +524,10 @@ export function ChatWorkspace({
               return (
                 <li
                   key={conv.id}
-                  className={`group flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm transition ${
-                    isActive
-                      ? "bg-zinc-200 font-medium text-zinc-900 dark:bg-zinc-800 dark:text-white"
-                      : "text-zinc-700 hover:bg-zinc-200/60 dark:text-zinc-300 dark:hover:bg-zinc-800/50"
-                  }`}
+                  className={`group flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm transition ${isActive
+                    ? "bg-zinc-200 font-medium text-zinc-900 dark:bg-zinc-800 dark:text-white"
+                    : "text-zinc-700 hover:bg-zinc-200/60 dark:text-zinc-300 dark:hover:bg-zinc-800/50"
+                    }`}
                 >
                   {isEditing ? (
                     <div className="flex flex-1 items-center gap-1">
@@ -587,11 +747,13 @@ export function ChatWorkspace({
                 const isUser = msg.role === "user";
                 const isLastAssistant = !isUser && idx === messages.length - 1;
                 const showLoadingDots = isLastAssistant && isStreaming && msg.content === "";
+                const imageMatch = msg.content.match(/\[\[NEXUS_IMAGE:(data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)\]\]/);
+                const assistantText = imageMatch ? msg.content.replace(imageMatch[0], "").trim() : msg.content;
 
                 return (
                   <div
                     key={msg.id}
-                    className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}
+                    className={`flex w-full min-w-0 gap-3 ${isUser ? "justify-end" : "justify-start"}`}
                   >
                     {!isUser && (
                       <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
@@ -600,11 +762,12 @@ export function ChatWorkspace({
                     )}
 
                     <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-3 ${
+                      className={
                         isUser
-                          ? "bg-indigo-600 text-sm text-white"
-                          : "border border-zinc-200 bg-zinc-50 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100"
-                      }`}
+                          ? "w-fit max-w-[85%] shrink-0 rounded-2xl bg-indigo-600 px-4 py-3 text-sm text-white"
+                          : "w-fit min-w-0 max-w-[85%] rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100"
+                      }
+                      style={isUser ? { minWidth: "min(240px, 85%)" } : undefined}
                     >
                       {showLoadingDots ? (
                         <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
@@ -612,9 +775,50 @@ export function ChatWorkspace({
                           Thinking...
                         </div>
                       ) : isUser ? (
-                        <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{msg.content}</p>
                       ) : (
-                        <MarkdownContent content={msg.content} />
+                        <>
+                          {assistantText && <MarkdownContent content={assistantText} />}
+                          {imageMatch && (
+                            <img
+                              src={imageMatch[1]}
+                              alt="AI generated image"
+                              className="mt-2 h-auto max-h-[640px] w-full max-w-2xl rounded-xl border border-zinc-200 object-contain dark:border-zinc-700"
+                            />
+                          )}
+                        </>
+                      )}
+
+                      {!showLoadingDots && msg.content.trim() && (
+                        <div
+                          className={`mt-2 flex justify-end border-t pt-2 ${isUser
+                            ? "border-indigo-400/40"
+                            : "border-zinc-200 dark:border-zinc-700"
+                            }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyMessage(msg.id, msg.content)}
+                            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition ${isUser
+                              ? "text-indigo-100 hover:bg-indigo-500 hover:text-white"
+                              : "text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"
+                              }`}
+                            aria-label={`Copy ${isUser ? "your message" : "AI response"}`}
+                            title={`Copy ${isUser ? "message" : "response"}`}
+                          >
+                            {copiedMessageId === msg.id ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-green-500" />
+                                Copied!
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" />
+                                Copy
+                              </>
+                            )}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -677,6 +881,34 @@ export function ChatWorkspace({
               }}
               className="flex items-end gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-2 focus-within:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900"
             >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json"
+                className="hidden"
+                onChange={(e) => void handleImportFile(e.target.files?.[0])}
+                aria-label="Import a text file"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isStreaming}
+                title="Import text file"
+                aria-label="Import text file"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-900 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-white"
+              >
+                <Paperclip className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void generateImage(input)}
+                disabled={isStreaming || !input.trim()}
+                title="Generate an image from your prompt"
+                aria-label="Generate image"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-500 transition hover:bg-indigo-100 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-indigo-950 dark:hover:text-indigo-300"
+              >
+                <ImagePlus className="h-4 w-4" />
+              </button>
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -687,6 +919,17 @@ export function ChatWorkspace({
                 disabled={isStreaming}
                 className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-zinc-900 placeholder-zinc-400 outline-none disabled:opacity-60 dark:text-zinc-100"
               />
+              <button
+                type="button"
+                onClick={toggleVoiceInput}
+                disabled={isStreaming || !voiceSupported}
+                title={isListening ? "Stop voice typing" : "Start voice typing"}
+                aria-label={isListening ? "Stop voice typing" : "Start voice typing"}
+                aria-pressed={isListening}
+                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition disabled:cursor-not-allowed disabled:opacity-40 ${isListening ? "bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-300" : "text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"}`}
+              >
+                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
               <button
                 type="submit"
                 disabled={isStreaming || !input.trim()}
